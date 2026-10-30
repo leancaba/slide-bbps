@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin imágenes · BBPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --rojo: #c8202f; --negro: #111; --gris: #777; --borde: #222; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: var(--negro); font-family: "Open Sans", system-ui, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 24px 64px; }
+
+  header { display: flex; align-items: center; justify-content: center; gap: 24px; margin-bottom: 48px; }
+  /* recorte del isotipo desde logo.png */
+  .iso { width: 60px; height: 60px; overflow: hidden; flex: none; }
+  .iso img { height: 124.4px; max-width: none; margin-top: -32.6px; margin-left: -1.8px; display: block; }
+  h1 { margin: 0; font-weight: 400; font-size: clamp(32px, 5vw, 64px); letter-spacing: .5px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+  .hint { text-align: center; font-size: 18px; margin: 0 0 16px; letter-spacing: .3px; }
+
+  #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .card {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px;
+    border: 1.5px solid var(--rojo); border-radius: 22px; padding: 10px 12px 10px 18px;
+    background: #fff; cursor: grab; touch-action: pan-y;
+  }
+  .card:active { cursor: grabbing; }
+  .num { font-size: clamp(20px, 2.4vw, 28px); white-space: nowrap; min-width: 6.4ch; }
+  .thumb {
+    width: 54px; height: 40px; border-radius: 6px; object-fit: cover; background: #eee; flex: none;
+  }
+  .thumb[src=""] { visibility: hidden; }
+  .pick {
+    margin-left: auto; flex: 0 1 220px; min-width: 0;
+    border: 1.5px solid var(--borde); border-radius: 12px; background: #fff;
+    font: 400 13px "Open Sans", sans-serif; letter-spacing: .3px; padding: 9px 10px;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pick:hover { background: #f4f4f4; }
+  .pending .pick { border-color: var(--rojo); color: var(--rojo); }
+  .del { width: 40px; height: 40px; border: 0; background: none; cursor: pointer; padding: 6px; flex: none; }
+  .del svg { width: 100%; height: 100%; }
+  .ghost .card { opacity: .35; }
+
+  .add {
+    margin: 14px auto 0; display: block; border: 1.5px dashed var(--rojo); color: var(--rojo);
+    background: #fff; border-radius: 22px; padding: 10px 22px; font: 600 14px "Open Sans", sans-serif;
+    cursor: pointer; letter-spacing: .4px;
+  }
+  .note { text-align: center; color: var(--gris); font-size: 13px; margin-top: 12px; }
+
+  .side { display: grid; gap: 64px; justify-items: center; padding-top: 150px; }
+  .delay { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .delay label { font-size: clamp(18px, 2.2vw, 26px); }
+  .delay input {
+    width: 130px; text-align: center; font: 400 32px "Open Sans", sans-serif;
+    border: 1.5px solid var(--borde); border-radius: 14px; padding: 6px;
+  }
+  .delay span { color: var(--gris); font-size: 18px; }
+  #save {
+    background: #000; color: #fff; border: 0; border-radius: 34px; padding: 18px 64px;
+    font: 400 clamp(32px, 4vw, 52px) "Open Sans", sans-serif; letter-spacing: 1px; cursor: pointer;
+  }
+  #save:disabled { opacity: .5; cursor: wait; }
+  #status { min-height: 24px; text-align: center; font-size: 15px; margin-top: -40px; }
+  #status.ok { color: #1a7f37; } #status.err { color: var(--rojo); }
+  .view { color: var(--gris); font-size: 14px; margin-top: -40px; }
+
+  @media (max-width: 860px) {
+    .wrap { padding-top: 28px; }
+    header { margin-bottom: 28px; }
+    .grid { grid-template-columns: 1fr; gap: 40px; }
+    .side { padding-top: 0; gap: 40px; }
+    .pick { flex-basis: 150px; font-size: 12px; }
+    .thumb { width: 44px; height: 34px; }
+  }
+  @media (max-width: 420px) {
+    .card { padding-left: 12px; gap: 8px; }
+    .thumb { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="iso"><img src="../logo.png" alt=""></div>
+    <h1>ADMIN IMÁGENES</h1>
+  </header>
+
+  <div class="grid">
+    <section>
+      <p class="hint">ARRASTRÁ PARA ORDENAR</p>
+      <ul id="list"></ul>
+      <button class="add" id="add">+ AGREGAR IMAGEN</button>
+      <p class="note">PESO MÁXIMO DE IMAGEN 1,5 MB · si pesa más, se comprime automáticamente</p>
+    </section>
+
+    <section class="side">
+      <div class="delay">
+        <label for="delay">DELAY PARA EL CAMBIO DE IMAGEN</label>
+        <input id="delay" type="number" min="1" max="600" value="5" inputmode="numeric">
+        <span>SEGUNDOS</span>
+      </div>
+      <button id="save">GUARDAR</button>
+      <div id="status"></div>
+      <a class="view" href="../" target="_blank">Ver slideshow ↗</a>
+    </section>
+  </div>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="../config.js"></script>
+<script>
+(() => {
+  const cfg = window.SLIDES_CONFIG;
+  const sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  const BUCKET = cfg.BUCKET || 'slides';
+  const MAX_BYTES = 1.5 * 1024 * 1024;
+
+  const list = document.getElementById('list');
+  const fileInput = document.getElementById('file');
+  const delayInput = document.getElementById('delay');
+  const saveBtn = document.getElementById('save');
+  const statusEl = document.getElementById('status');
+
+  let saved = [];        // [{path, url}] tal como está en la base
+  let dirty = false;
+  let targetRow = null;  // fila a la que se le asigna el archivo elegido
+
+  const X_SVG = '<svg viewBox="0 0 40 40"><path d="M6 6 L34 34 M34 6 L6 34" stroke="#c8202f" stroke-width="3.5" stroke-linecap="round"/></svg>';
+
+  function setStatus(text, cls = '') { statusEl.textContent = text; statusEl.className = cls; }
+  function markDirty() { dirty = true; setStatus('Hay cambios sin guardar'); }
+
+  function renumber() {
+    [...list.children].forEach((li, i) => li.querySelector('.num').textContent = 'IMAGEN ' + (i + 1));
+  }
+
+  function addRow(item = null) {
+    const li = document.createElement('li');
+    li.className = 'row';
+    li._item = item;   // imagen ya guardada
+    li._file = null;   // archivo nuevo pendiente de subir
+    li.innerHTML = `
+      <div class="card">
+        <span class="num"></span>
+        <img class="thumb" src="${item ? item.url : ''}" alt="">
+        <button class="pick" type="button">${item ? 'CAMBIAR ARCHIVO' : 'SELECCIONAR ARCHIVO'}</button>
+      </div>
+      <button class="del" type="button" aria-label="Quitar imagen">${X_SVG}</button>`;
+    li.querySelector('.pick').addEventListener('click', () => { targetRow = li; fileInput.value = ''; fileInput.click(); });
+    li.querySelector('.del').addEventListener('click', () => {
+      if ((li._item || li._file) && !confirm('¿Quitar esta imagen?')) return;
+      li.remove(); renumber(); markDirty();
+      if (!list.children.length) addRow();
+    });
+    list.appendChild(li);
+    renumber();
+    return li;
+  }
+
+  /* --- Compresión si supera 1,5 MB --- */
+  async function prepare(file) {
+    if (file.size <= MAX_BYTES) return file;
+    const bmp = await createImageBitmap(file);
+    let scale = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+    let q = 0.88;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    for (let i = 0; i < 12; i++) {
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+      if (blob && blob.size <= MAX_BYTES) return blob;
+      q -= 0.08;
+      if (q < 0.6) { q = 0.82; scale *= 0.85; }
+    }
+    throw new Error('No se pudo bajar la imagen a 1,5 MB');
+  }
+
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    const li = targetRow;
+    if (!f || !li) return;
+    if (!f.type.startsWith('image/')) { alert('El archivo tiene que ser una imagen.'); return; }
+    const btn = li.querySelector('.pick');
+    btn.textContent = f.size > MAX_BYTES ? 'COMPRIMIENDO…' : '…';
+    try {
+      const blob = await prepare(f);
+      li._file = blob;
+      li.querySelector('.thumb').src = URL.createObjectURL(blob);
+      btn.textContent = f.name;
+      li.classList.add('pending');
+      markDirty();
+    } catch (err) {
+      alert(err.message);
+      btn.textContent = li._item ? 'CAMBIAR ARCHIVO' : 'SELECCIONAR ARCHIVO';
+    }
+  });
+
+  document.getElementById('add').addEventListener('click', () => {
+    const li = addRow();
+    targetRow = li; fileInput.value = ''; fileInput.click();
+  });
+
+  delayInput.addEventListener('input', markDirty);
+
+  new Sortable(list, {
+    animation: 160,
+    handle: '.card',
+    filter: '.pick',
+    preventOnFilter: false,
+    delay: 120, delayOnTouchOnly: true,
+    ghostClass: 'ghost',
+    onEnd: () => { renumber(); markDirty(); }
+  });
+
+  /* --- Guardar --- */
+  saveBtn.addEventListener('click', async () => {
+    const delay = parseInt(delayInput.value, 10);
+    if (!(delay >= 1 && delay <= 600)) { setStatus('El delay tiene que ser entre 1 y 600 segundos', 'err'); return; }
+    saveBtn.disabled = true;
+    try {
+      const rows = [...list.children];
+      const out = [];
+      let n = 0;
+      for (const li of rows) {
+        if (li._file) {
+          n++; setStatus(`Subiendo imagen ${n}…`);
+          const t = li._file.type;
+          const ext = t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : t === 'image/gif' ? 'gif' : 'jpg';
+          const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+          const { error } = await sb.storage.from(BUCKET).upload(path, li._file, { contentType: t || 'image/jpeg', cacheControl: '31536000' });
+          if (error) throw error;
+          const { data } = sb.storage.from(BUCKET).getPublicUrl(path);
+          li._item = { path, url: data.publicUrl };
+          li._file = null;
+          li.classList.remove('pending');
+          li.querySelector('.pick').textContent = 'CAMBIAR ARCHIVO';
+        }
+        if (li._item) out.push(li._item);
+      }
+
+      setStatus('Guardando…');
+      const { error } = await sb.from('slideshow')
+        .update({ images: out, delay_seconds: delay, updated_at: new Date().toISOString() })
+        .eq('id', 1);
+      if (error) throw error;
+
+      // borra del storage las imágenes que ya no se usan
+      const keep = new Set(out.map(i => i.path));
+      const orphans = saved.map(i => i.path).filter(p => !keep.has(p));
+      if (orphans.length) await sb.storage.from(BUCKET).remove(orphans);
+
+      saved = out;
+      dirty = false;
+      setStatus('¡Guardado! El slideshow se actualiza en menos de un minuto.', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('Error al guardar: ' + (err.message || err), 'err');
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* --- Carga inicial --- */
+  (async () => {
+    const { data, error } = await sb.from('slideshow').select('images, delay_seconds').eq('id', 1).single();
+    if (error) { setStatus('No se pudo leer la configuración: ' + error.message, 'err'); addRow(); return; }
+    saved = data.images || [];
+    delayInput.value = data.delay_seconds || 5;
+    saved.forEach(item => addRow(item));
+    if (!saved.length) addRow();
+    dirty = false;
+  })();
+})();
+</script>
+</body>
+</html>
