@@ -71,6 +71,17 @@
   #status.ok { color: #1a7f37; } #status.err { color: var(--rojo); }
   .view { color: var(--gris); font-size: 14px; margin-top: -40px; }
 
+  /* interruptor del logo */
+  .logo-toggle { display: flex; align-items: center; gap: 16px; font-size: clamp(18px, 2.2vw, 26px);
+    background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; color: inherit; }
+  .logo-toggle:disabled { opacity: .5; cursor: wait; }
+  .switch { width: 66px; height: 36px; border-radius: 18px; background: #ccc; position: relative; flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .logo-toggle[aria-checked="true"] .switch { background: var(--rojo); }
+  .logo-toggle[aria-checked="true"] .switch::after { transform: translateX(30px); }
+  .logo-state { color: var(--gris); font-size: 16px; min-width: 7ch; text-align: left; }
+
   @media (max-width: 860px) {
     .wrap { padding-top: 28px; }
     header { margin-bottom: 28px; }
@@ -106,6 +117,9 @@
         <input id="delay" type="number" min="1" max="600" value="5" inputmode="numeric">
         <span>SEGUNDOS</span>
       </div>
+      <button class="logo-toggle" id="logoToggle" type="button" role="switch" aria-checked="true">
+        MOSTRAR LOGO <span class="switch"></span> <span class="logo-state" id="logoState">VISIBLE</span>
+      </button>
       <button id="save">GUARDAR</button>
       <div id="status"></div>
       <a class="view" href="../" target="_blank">Ver slideshow ↗</a>
@@ -276,10 +290,33 @@
 
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+  /* --- Mostrar / ocultar logo (se guarda al instante) --- */
+  const logoToggle = document.getElementById('logoToggle');
+  const logoState = document.getElementById('logoState');
+  function paintLogo(on) {
+    logoToggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    logoState.textContent = on ? 'VISIBLE' : 'OCULTO';
+  }
+  logoToggle.addEventListener('click', async () => {
+    const on = logoToggle.getAttribute('aria-checked') !== 'true';
+    logoToggle.disabled = true;
+    const { error } = await sb.from('slideshow').update({ show_logo: on }).eq('id', 1);
+    logoToggle.disabled = false;
+    if (error) {
+      setStatus(/show_logo/.test(error.message)
+        ? 'Falta la columna show_logo: corré el SQL de "ocultar logo" del README en Supabase.'
+        : 'Error al cambiar el logo: ' + error.message, 'err');
+      return;
+    }
+    paintLogo(on);
+    setStatus(on ? 'Logo visible. Se actualiza en menos de un minuto.' : 'Logo oculto. Se actualiza en menos de un minuto.', 'ok');
+  });
+
   /* --- Carga inicial --- */
   (async () => {
-    const { data, error } = await sb.from('slideshow').select('images, delay_seconds').eq('id', 1).single();
+    const { data, error } = await sb.from('slideshow').select('*').eq('id', 1).single();
     if (error) { setStatus('No se pudo leer la configuración: ' + error.message, 'err'); addRow(); return; }
+    paintLogo(data.show_logo !== false);
     saved = data.images || [];
     delayInput.value = data.delay_seconds || 5;
     saved.forEach(item => addRow(item));
