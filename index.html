@@ -40,6 +40,7 @@
   #next { right: max(2vw, env(safe-area-inset-right, 0px)); }
 
   body.zooming .nav, body.zooming #logo { opacity: 0; }
+  body.hide-logo #logo { visibility: hidden; }
   body.single .nav { display: none; }
 
   #empty {
@@ -78,8 +79,9 @@
 
   /* ---------- Datos ---------- */
   async function load() {
-    const { data, error } = await sb.from('slideshow').select('images, delay_seconds').eq('id', 1).single();
+    const { data, error } = await sb.from('slideshow').select('*').eq('id', 1).single();
     if (error) { console.error(error); return; }
+    body.classList.toggle('hide-logo', data.show_logo === false);
     delay = Math.max(1, Number(data.delay_seconds) || 5) * 1000;
     const sig = JSON.stringify(data.images || []);
     if (sig !== signature) { signature = sig; build(data.images || []); }
